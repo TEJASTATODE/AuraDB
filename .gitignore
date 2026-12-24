@@ -1,0 +1,17 @@
+build*/
+.vscode/
+*.fvecs
+*.ivecs
+data/rag_db/
+quickstart_db/
+build-python/
+.venv/
+build/
+build-asan/
+build-tsan/
+data
+data/
+rag_db/
+handbook_db/
+*.aidx
+__pycache__/

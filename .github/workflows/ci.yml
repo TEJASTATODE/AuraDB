@@ -1,0 +1,74 @@
+# Runs on every push and pull request: build, all tests, sanitizers, Python, Docker.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev libbenchmark-dev
+      - name: Build (Release)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - name: C++ tests
+        run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: asan-ubsan
+            flags: -DAURA_SANITIZE=ON
+            tests: "*"
+          - name: tsan
+            flags: -DAURA_TSAN=ON
+            tests: "Segments*:Sq8*:Filter*:Tuner*:Server*:Database*"
+    name: sanitizers (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev libbenchmark-dev
+      - name: Allow ThreadSanitizer on newer kernels
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Build
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DAURA_BUILD_BENCHMARKS=OFF
+          ${{ matrix.flags }} && cmake --build build
+      - name: Tests (fail on any sanitizer report)
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: ./build/aura_tests --gtest_filter='${{ matrix.tests }}'
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the package
+        run: pip install . pytest
+      - name: Python tests (incl. the RAG demo, offline embedder)
+        run: pytest tests/python -q
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t auradb .
+      - name: Smoke test
+        run: |
+          docker run -d -p 8080:8080 --name auradb auradb
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          curl -sf -X PUT localhost:8080/collections/ci -d '{"dim": 2}'
+          curl -sf -X POST localhost:8080/collections/ci/vectors -d '{"vectors": [{"id": 1, "values": [1, 0]}]}'
+          curl -sf -X POST localhost:8080/collections/ci/search -d '{"vector": [1, 0], "k": 1}' | grep -q '"id":1'
+          docker stop auradb

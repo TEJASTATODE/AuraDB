@@ -1,0 +1,7 @@
+build*/
+.venv/
+data/
+quickstart_db/
+*.aidx
+.git/
+__pycache__/

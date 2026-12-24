@@ -1,0 +1,29 @@
+# Python package (Step 7B):  pip install .
+# scikit-build-core runs our CMake build and puts the compiled module in the wheel.
+[build-system]
+requires = ["scikit-build-core>=0.8", "pybind11>=2.12"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "auradb"
+version = "0.1.0"
+description = "A self-tuning vector database in C++: fast, accurate, light on memory, zero configuration"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.21"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.scikit-build]
+minimum-version = "0.8"
+build-dir = "build-python"
+cmake.build-type = "Release"
+wheel.packages = []
+
+[tool.scikit-build.cmake.define]
+AURA_BUILD_PYTHON = "ON"
+AURA_BUILD_TESTS = "OFF"
+AURA_BUILD_BENCHMARKS = "OFF"
+AURA_BUILD_SERVER = "OFF"
