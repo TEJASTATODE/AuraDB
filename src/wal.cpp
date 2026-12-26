@@ -12,6 +12,18 @@
 
 #include "aura/io.hpp"
 
+namespace {
+// fdatasync() flushes the data without the file's timestamps: cheaper than fsync().
+// macOS has no fdatasync() in its headers, so there fsync() does the same job.
+int data_sync(int fd) {
+#if defined(__APPLE__)
+    return ::fsync(fd);
+#else
+    return ::fdatasync(fd);
+#endif
+}
+}  // namespace
+
 namespace aura {
 
 namespace {
@@ -80,7 +92,7 @@ void WalWriter::append(const WalRecord& r) {
 }
 
 void WalWriter::sync() {
-    if (::fdatasync(fd_) != 0) fail("WAL fsync failed", path_);
+    if (data_sync(fd_) != 0) fail("WAL fsync failed", path_);
 }
 
 void WalWriter::reset() {
@@ -141,7 +153,7 @@ WalReadResult read_wal(const std::string& path) {
 void truncate_wal(const std::string& path, std::uint64_t bytes) {
     const int fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC);
     if (fd < 0) fail("cannot open WAL", path);
-    const bool ok = ::ftruncate(fd, static_cast<off_t>(bytes)) == 0 && ::fdatasync(fd) == 0;
+    const bool ok = ::ftruncate(fd, static_cast<off_t>(bytes)) == 0 && data_sync(fd) == 0;
     const int err = errno;
     ::close(fd);
     errno = err;

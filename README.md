@@ -40,6 +40,23 @@ db.search(query, k=10, filter={"price": {"$lt": 100}})   # with metadata filters
 ### Python
 
 ```bash
+pip install aura-tej
+```
+
+```python
+import numpy as np
+import auradb
+
+db = auradb.Database("./mydb", dim=384)
+db.add(1, np.random.rand(384).astype("float32"), {"source": "handbook"})
+print(db.search(np.random.rand(384).astype("float32"), k=5))  # target_recall 0.95 by default
+```
+
+The package is `aura-tej` on PyPI; the module you import is `auradb`. Ready-made wheels: Linux x86_64 and arm64, Python 3.9 to 3.13. Elsewhere (macOS) pip builds from source, which needs a C++20 compiler and CMake. On Windows, use WSL.
+
+From a clone:
+
+```bash
 git clone https://github.com/TEJASTATODE/AuraDB && cd AuraDB
 python3 -m venv .venv && source .venv/bin/activate
 pip install .
@@ -143,7 +160,7 @@ examples/       quickstart + RAG demo    benchmarks/ micro-benchmarks, hnswlib c
 v0.1: single node, fully working and tested. Next:
 
 - [ ] ann-benchmarks submission
-- [ ] PyPI wheels (`pip install auradb`)
+- [x] PyPI wheels (`pip install aura-tej`)
 - [ ] API keys and TLS for the server
 - [ ] snapshots and backups
 - [ ] 4-bit quantization and a self-tuning memory budget

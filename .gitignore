@@ -15,3 +15,5 @@ rag_db/
 handbook_db/
 *.aidx
 __pycache__/
+dist/
+wheelhouse/
